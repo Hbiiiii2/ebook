@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoveReader - Premium Reading Experience</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap');
+        
+        :root {
+            --bg-light: #fdfcfb;
+            --text-main: #1a1a1a;
+            --accent: #a38a7e;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-light);
+            color: var(--text-main);
+            transition: all 0.4s ease;
+        }
+
+        .font-serif-premium {
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        .nav-blur {
+            background: rgba(253, 252, 251, 0.8);
+            backdrop-filter: saturate(180%) blur(15px);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .dark .nav-blur {
+            background: rgba(18, 18, 18, 0.8);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .book-shadow {
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.15);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .book-shadow:hover {
+            box-shadow: 0 20px 40px -15px rgba(163, 138, 126, 0.3);
+            transform: translateY(-8px);
+        }
+
+        #pdf-render {
+            max-width: 100%;
+            height: auto;
+            border-radius: 2px;
+        }
+
+        .fade-enter {
+            animation: fadeIn 0.6s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .dark {
+            --bg-light: #121212;
+            --text-main: #e5e5e5;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #a38a7e !important;
+        }
+    </style>
+</head>
+<body class="dark:bg-[#121212] dark:text-stone-200">
+
+    <!-- Navigation (Hidden on Login) -->
+    <nav id="main-nav" class="fixed top-0 w-full z-50 nav-blur px-8 py-5 flex justify-between items-center transition-all duration-300 hidden">
+        <div class="flex items-center gap-4">
+            <span class="text-xs uppercase tracking-[0.3em] font-medium opacity-60">Archive / 01</span>
+            <div class="h-px w-8 bg-stone-300 dark:bg-stone-700"></div>
+            <h1 class="text-xl font-serif-premium italic tracking-wide cursor-pointer" onclick="showSection('library-view')">LoveReader.</h1>
+        </div>
+        
+        <div class="flex items-center gap-8">
+            <button onclick="showSection('upload-view')" class="text-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors flex items-center gap-2">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                <span class="text-xs uppercase tracking-widest hidden md:inline">Tambah Buku</span>
+            </button>
+            <button onclick="toggleDarkMode()" class="text-stone-400 hover:text-stone-800 dark:hover:text-white transition-colors">
+                <i data-lucide="sun-moon" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center gap-3 group cursor-pointer" onclick="logout()">
+                <div class="text-right hidden sm:block">
+                    <p class="text-[10px] uppercase tracking-widest opacity-50">Keluar</p>
+                    <p class="text-xs font-semibold">Senja</p>
+                </div>
+                <div class="h-9 w-9 rounded-full overflow-hidden grayscale hover:grayscale-0 transition-all duration-500">
+                    <img src="https://ui-avatars.com/api/?name=Senja&background=a38a7e&color=fff" alt="User">
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 1. LOGIN VIEW -->
+    <section id="login-view" class="min-h-screen flex items-center justify-center px-6 fade-enter">
+        <div class="w-full max-w-md space-y-12">
+            <div class="text-center">
+                <h1 class="text-4xl font-serif-premium italic mb-2">LoveReader.</h1>
+                <p class="text-stone-500 font-light text-sm tracking-widest uppercase">Selamat Datang Kembali</p>
+            </div>
+            
+            <form id="login-form" class="space-y-6" onsubmit="handleLogin(event)">
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-[0.2em] font-semibold opacity-60">Alamat Surel</label>
+                    <input type="email" required placeholder="name@domain.com" class="w-full bg-transparent border-b border-stone-200 dark:border-stone-800 py-3 text-sm transition-all focus:placeholder-transparent">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-[0.2em] font-semibold opacity-60">Kata Sandi</label>
+                    <input type="password" required placeholder="••••••••" class="w-full bg-transparent border-b border-stone-200 dark:border-stone-800 py-3 text-sm transition-all focus:placeholder-transparent">
+                </div>
+                <button type="submit" class="w-full bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 py-4 text-xs uppercase tracking-[0.3em] font-bold hover:bg-stone-800 dark:hover:bg-white transition-all">
+                    Masuk ke Perpustakaan
+                </button>
+            </form>
+            <p class="text-center text-[10px] text-stone-400 uppercase tracking-widest italic">"Hanya untukmu dan cerita kita"</p>
+        </div>
+    </section>
+
+    <!-- 2. LIBRARY VIEW -->
+    <main id="library-view" class="pt-40 pb-20 px-8 hidden">
+        <section class="fade-enter">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-16 gap-6">
+                <div class="max-w-xl">
+                    <h2 class="text-5xl md:text-6xl font-serif-premium mb-6 leading-tight">Selamat membaca,<br><span class="text-stone-400 italic">hari ini cukup tenang.</span></h2>
+                    <p class="text-stone-500 dark:text-stone-400 leading-relaxed font-light">Koleksi buku terpilih untuk menemani waktu istirahatmu.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-12">
+                <div class="group cursor-pointer" onclick="loadPDF('https://raw.githubusercontent.com/mozilla/pdf.js/ba2edeae/web/compressed.tracemonkey-pldi-09.pdf', 'Seni Menunggu', 'Arlo Wijaya')">
+                    <div class="aspect-[2/3] bg-stone-100 dark:bg-stone-900 overflow-hidden mb-6 book-shadow relative">
+                        <img src="https://images.unsplash.com/photo-1543004218-2bc3500d9d5f?auto=format&fit=crop&q=80&w=600" class="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity duration-700" alt="Book">
+                    </div>
+                    <p class="text-[10px] uppercase tracking-[0.2em] text-stone-400 mb-1">E-Book / PDF</p>
+                    <h3 class="font-serif-premium text-2xl group-hover:text-stone-500 transition-colors">Seni Menunggu</h3>
+                    <p class="text-xs text-stone-500 italic mt-1 font-light">oleh Arlo Wijaya</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 3. UPLOAD VIEW -->
+    <main id="upload-view" class="pt-40 pb-20 px-8 hidden">
+        <section class="max-w-2xl mx-auto fade-enter">
+            <div class="mb-12">
+                <button onclick="showSection('library-view')" class="flex items-center gap-2 text-stone-400 hover:text-stone-900 transition-all mb-6">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    <span class="text-[10px] uppercase tracking-widest font-bold">Kembali ke Koleksi</span>
+                </button>
+                <h2 class="text-5xl font-serif-premium italic">Tambah Koleksi Baru.</h2>
+                <p class="text-stone-500 mt-2 font-light">Bagikan cerita baru untuk dibaca bersama.</p>
+            </div>
+
+            <form id="upload-form" class="space-y-8" onsubmit="handleUpload(event)">
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="space-y-2">
+                        <label class="text-[10px] uppercase tracking-[0.2em] font-semibold opacity-60">Judul Buku</label>
+                        <input type="text" required placeholder="Contoh: Secangkir Kopi" class="w-full bg-transparent border-b border-stone-200 dark:border-stone-800 py-3 text-sm transition-all">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-[10px] uppercase tracking-[0.2em] font-semibold opacity-60">Nama Penulis</label>
+                        <input type="text" required placeholder="Siapa penulisnya?" class="w-full bg-transparent border-b border-stone-200 dark:border-stone-800 py-3 text-sm transition-all">
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <label class="text-[10px] uppercase tracking-[0.2em] font-semibold opacity-60">Unggah File PDF</label>
+                    <div class="border-2 border-dashed border-stone-200 dark:border-stone-800 rounded-sm p-12 text-center hover:border-stone-400 transition-all group cursor-pointer relative">
+                        <input type="file" id="pdf-file" accept=".pdf" required class="absolute inset-0 opacity-0 cursor-pointer">
+                        <i data-lucide="upload-cloud" class="w-8 h-8 mx-auto mb-4 text-stone-300 group-hover:text-stone-500 transition-colors"></i>
+                        <p class="text-xs text-stone-500" id="file-name-display">Klik atau seret file PDF ke sini</p>
+                    </div>
+                </div>
+
+                <div class="pt-4">
+                    <button type="submit" class="w-full bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 py-4 text-xs uppercase tracking-[0.3em] font-bold hover:shadow-lg transition-all">
+                        Simpan ke Perpustakaan
+                    </button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <!-- 4. READER VIEW -->
+    <main id="reader-view" class="pt-40 pb-20 px-8 hidden">
+        <div class="max-w-[900px] mx-auto fade-enter">
+            <div class="flex justify-between items-center mb-12 border-b border-stone-100 dark:border-stone-900 pb-8">
+                <button onclick="showSection('library-view')" class="flex items-center gap-3 text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all group">
+                    <i data-lucide="arrow-left" class="w-5 h-5 group-hover:-translate-x-1 transition-transform"></i>
+                    <span class="text-xs uppercase tracking-widest">Kembali</span>
+                </button>
+                <div class="text-center">
+                    <h3 id="book-title-display" class="font-serif-premium text-3xl">Judul Buku</h3>
+                    <p class="text-[10px] uppercase tracking-[0.3em] text-stone-400 mt-2">Progress: <span id="progress-percent">0</span>%</p>
+                </div>
+                <div class="flex gap-4">
+                    <button class="text-stone-400 hover:text-stone-900"><i data-lucide="bookmark" class="w-5 h-5"></i></button>
+                </div>
+            </div>
+
+            <div class="flex justify-center bg-white dark:bg-[#1a1a1a] p-4 md:p-12 shadow-2xl rounded-sm mb-32">
+                <canvas id="pdf-render"></canvas>
+            </div>
+
+            <div class="fixed bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-10 bg-white/80 dark:bg-stone-900/80 backdrop-blur-md px-10 py-5 rounded-full border border-stone-100 dark:border-stone-800 shadow-xl z-50">
+                <button onclick="onPrevPage()" class="text-stone-400 hover:text-stone-900"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
+                <div class="flex flex-col items-center min-w-[100px]">
+                    <span class="text-[10px] font-bold text-stone-300 uppercase tracking-tighter mb-1">Halaman</span>
+                    <div class="flex items-baseline gap-1">
+                        <span id="page-num" class="text-lg font-serif-premium font-bold">1</span>
+                        <span class="text-stone-300 text-xs">/</span>
+                        <span id="page-count" class="text-stone-400 text-xs">0</span>
+                    </div>
+                </div>
+                <button onclick="onNextPage()" class="text-stone-400 hover:text-stone-900"><i data-lucide="chevron-right" class="w-6 h-6"></i></button>
+                <div class="h-6 w-px bg-stone-200 dark:bg-stone-800"></div>
+                <div class="flex gap-4">
+                    <button onclick="zoomOut()" class="text-stone-400 hover:text-stone-900"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                    <button onclick="zoomIn()" class="text-stone-400 hover:text-stone-900"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Feedback Toast -->
+    <div id="feedback-toast" class="fixed bottom-8 right-8 translate-y-20 opacity-0 bg-stone-900 text-white dark:bg-white dark:text-stone-900 px-6 py-3 rounded-sm text-xs uppercase tracking-widest transition-all duration-500 z-[60] font-medium">
+        Message Here
+    </div>
+
+    <script>
+        // PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let pdfDoc = null,
+            pageNum = 1,
+            pageRendering = false,
+            pageNumPending = null,
+            scale = 1.4,
+            canvas = document.getElementById('pdf-render'),
+            ctx = canvas.getContext('2d');
+
+        lucide.createIcons();
+
+        // Section Navigation Logic
+        function showSection(sectionId) {
+            const sections = ['login-view', 'library-view', 'reader-view', 'upload-view'];
+            sections.forEach(id => {
+                const el = document.getElementById(id);
+                if (id === sectionId) el.classList.remove('hidden');
+                else el.classList.add('hidden');
+            });
+
+            const nav = document.getElementById('main-nav');
+            if (sectionId === 'login-view') nav.classList.add('hidden');
+            else nav.classList.remove('hidden');
+
+            window.scrollTo(0, 0);
+        }
+
+        // Fake Auth
+        function handleLogin(e) {
+            e.preventDefault();
+            showToast("Memvalidasi Akses...");
+            setTimeout(() => {
+                showSection('library-view');
+                showToast("Selamat Datang, Senja.");
+            }, 1000);
+        }
+
+        function logout() {
+            showSection('login-view');
+            showToast("Sampai Jumpa.");
+        }
+
+        // Fake Upload
+        function handleUpload(e) {
+            e.preventDefault();
+            showToast("Menyimpan ke Perpustakaan...");
+            setTimeout(() => {
+                showSection('library-view');
+                showToast("Buku Berhasil Ditambahkan.");
+            }, 1500);
+        }
+
+        // File name display listener
+        document.getElementById('pdf-file').addEventListener('change', function(e) {
+            const fileName = e.target.files[0]?.name || "Klik atau seret file PDF ke sini";
+            document.getElementById('file-name-display').innerText = fileName;
+        });
+
+        // PDF Logic (Sama seperti sebelumnya)
+        function renderPage(num) {
+            pageRendering = true;
+            pdfDoc.getPage(num).then(function(page) {
+                const viewport = page.getViewport({scale: scale});
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                const renderContext = { canvasContext: ctx, viewport: viewport };
+                page.render(renderContext).promise.then(function() {
+                    pageRendering = false;
+                    if (pageNumPending !== null) { renderPage(pageNumPending); pageNumPending = null; }
+                });
+            });
+            document.getElementById('page-num').textContent = num;
+            if (pdfDoc) document.getElementById('progress-percent').innerText = Math.round((num / pdfDoc.numPages) * 100);
+        }
+
+        function queueRenderPage(num) { if (pageRendering) pageNumPending = num; else renderPage(num); }
+        function onPrevPage() { if (pageNum <= 1) return; pageNum--; queueRenderPage(pageNum); }
+        function onNextPage() { if (pageNum >= pdfDoc.numPages) return; pageNum++; queueRenderPage(pageNum); }
+        function zoomIn() { scale += 0.2; renderPage(pageNum); }
+        function zoomOut() { if (scale <= 0.6) return; scale -= 0.2; renderPage(pageNum); }
+
+        function loadPDF(url, title) {
+            showSection('reader-view');
+            document.getElementById('book-title-display').innerText = title;
+            pdfjsLib.getDocument(url).promise.then(function(pdfDoc_) {
+                pdfDoc = pdfDoc_;
+                document.getElementById('page-count').textContent = pdfDoc.numPages;
+                pageNum = 1;
+                renderPage(pageNum);
+            });
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            showToast(isDark ? "Mode Malam" : "Mode Terang");
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('feedback-toast');
+            toast.innerText = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+    </script>
+</body>
+</html>
